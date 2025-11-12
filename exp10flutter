@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'firebase_options.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(const MeditationApp());
+}
+
+class MeditationApp extends StatelessWidget {
+  const MeditationApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'MindEase Meditation',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        primaryColor: Colors.deepPurple,
+        colorScheme: ColorScheme.fromSwatch(primarySwatch: Colors.deepPurple),
+        scaffoldBackgroundColor: Colors.white,
+      ),
+      home: const LoginScreen(),
+    );
+  }
+}
+
+/// ---------------------------
+/// LOGIN SCREEN
+/// ---------------------------
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _isLoading = false;
+
+  Future<void> _loginUser() async {
+    String email = _emailController.text.trim();
+    String password = _passwordController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
+      _showSnackBar("Please enter both email and password");
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      QuerySnapshot query = await FirebaseFirestore.instance
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .where('password', isEqualTo: password)
+          .get();
+
+      if (query.docs.isNotEmpty) {
+        _showSnackBar("Login Successful ✅");
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const MeditationHomeScreen()),
+        );
+      } else {
+        _showSnackBar("Invalid email or password ❌");
+      }
+    } catch (e) {
+      _showSnackBar("Error: ${e.toString()}");
+    }
+
+    setState(() => _isLoading = false);
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.spa, color: Colors.deepPurple, size: 80),
+              const SizedBox(height: 20),
+              const Text(
+                "Welcome to MindEase",
+                style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.deepPurple),
+              ),
+              const SizedBox(height: 40),
+              TextField(
+                controller: _emailController,
+                decoration: InputDecoration(
+                  labelText: "Email",
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _passwordController,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: "Password",
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15)),
+                ),
+              ),
+              const SizedBox(height: 30),
+              _isLoading
+                  ? const CircularProgressIndicator(color: Colors.deepPurple)
+                  : ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.deepPurple,
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15)),
+                      ),
+                      onPressed: _loginUser,
+                      child: const Text("Login",
+                          style:
+                              TextStyle(fontSize: 18, color: Colors.white)),
+                    ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ---------------------------
+/// HOME SCREEN
+/// ---------------------------
+class MeditationHomeScreen extends StatelessWidget {
+  const MeditationHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Meditation Home"),
+        backgroundColor: Colors.deepPurple,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          children: [
+            const Text(
+              "🧘 Welcome to MindEase!",
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.deepPurple,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              "Take a deep breath, relax your mind, and begin your guided meditation journey.",
+              style: TextStyle(fontSize: 16),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 30),
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 2,
+                crossAxisSpacing: 15,
+                mainAxisSpacing: 15,
+                children: const [
+                  MeditationCard(title: "Morning Calm", icon: Icons.wb_sunny),
+                  MeditationCard(title: "Deep Sleep", icon: Icons.nightlight),
+                  MeditationCard(title: "Focus Mode", icon: Icons.center_focus_strong),
+                  MeditationCard(title: "Stress Relief", icon: Icons.favorite),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class MeditationCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+
+  const MeditationCard({super.key, required this.title, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: Colors.deepPurple.shade50,
+      child: InkWell(
+        onTap: () {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text("Starting $title session...")));
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 50, color: Colors.deepPurple),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: const TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold, color: Colors.deepPurple),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}   
